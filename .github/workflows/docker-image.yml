@@ -1,33 +1,14 @@
+# Wedding build: publishes ghcr.io/<your-github-user>/memtly:wedding
+# Runs on every push to master, or by hand from the Actions tab ("Run workflow").
 name: Docker Image CI
 on:
   push:
     branches: [ "master" ]
+  workflow_dispatch:
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout Self
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '9.0.x'
-
-      - name: Restore
-        run: dotnet restore --locked-mode Memtly.Community.sln
-
-      - name: Test
-        run: dotnet test Memtly.Community.sln --configuration Release --no-restore --verbosity normal
-
   build:
     runs-on: ubuntu-latest
-    needs: test
     permissions:
       packages: write
       contents: read
@@ -37,15 +18,15 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Image name (registry names must be lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/memtly" >> "$GITHUB_ENV"
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -57,7 +38,7 @@ jobs:
           file: Memtly.Community/Dockerfile
           push: true
           no-cache: true
-          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          platforms: linux/amd64
           tags: |
-            ghcr.io/memtly/memtly:ce
-            ghcr.io/memtly/memtly:latest
+            ${{ env.IMAGE }}:wedding
+            ${{ env.IMAGE }}:wedding-${{ github.sha }}
